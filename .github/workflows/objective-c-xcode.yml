@@ -1,0 +1,50 @@
+name: Auto Build iOS
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build and Export IPA
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Auto-detect and Build Target
+        run: |
+          TARGET_NAME=$(xcodebuild -list -project "ThreeOneOSFive.xcodeproj" -json | jq -r '.project.targets[0]')
+          echo "🚀 Đã tìm thấy Target: $TARGET_NAME"
+          
+          xcodebuild clean build \
+            -project "ThreeOneOSFive.xcodeproj" \
+            -target "$TARGET_NAME" \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CONFIGURATION_BUILD_DIR="./build"
+
+      - name: Package into IPA
+        run: |
+          # 1. Tạo thư mục Payload (cấu trúc chuẩn của iOS)
+          mkdir -p ./build/Payload
+          
+          # 2. Di chuyển file .app vừa build xong vào thư mục Payload
+          mv ./build/*.app ./build/Payload/
+          
+          # 3. Nén thư mục Payload thành file .ipa
+          cd ./build
+          zip -qr FLUXCORE_unsigned.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3105-IPA-Build
+          path: ./build/FLUXCORE_unsigned.ipa
